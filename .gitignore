@@ -1,0 +1,7 @@
+.pgdata/
+.venv/
+__pycache__/
+.pytest_cache/
+.claude/
+docs/guia-estudo.md
+docs/plano.md

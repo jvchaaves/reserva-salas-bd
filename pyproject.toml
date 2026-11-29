@@ -1,0 +1,11 @@
+[project]
+name = "reserva-salas"
+version = "1.0.0"
+description = "Sistema de Reserva de Salas e Laboratórios — regras no PostgreSQL, aplicação como casca"
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]>=3.2",
+]
+
+[tool.uv]
+package = false
