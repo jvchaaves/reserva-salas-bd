@@ -80,3 +80,44 @@ CREATE TABLE sala_recurso (
     CONSTRAINT fk_sala_recurso_recurso FOREIGN KEY (recurso_id)
         REFERENCES recurso (id) ON DELETE RESTRICT
 );
+
+-- ---------------------------------------------------------------------
+-- reserva
+-- ON DELETE RESTRICT em usuario e sala: reserva é histórico. Usuário ou
+-- sala que sai de uso é desativado (ativo = FALSE), nunca apagado.
+-- periodo é um intervalo de tempo tstzrange meio-aberto [início, fim):
+-- [08:00, 10:00) não conflita com [10:00, 12:00).
+-- ---------------------------------------------------------------------
+CREATE TABLE reserva (
+    id                   SERIAL,
+    usuario_id           INTEGER             NOT NULL,
+    sala_id              INTEGER             NOT NULL,
+    periodo              TSTZRANGE           NOT NULL,
+    qtd_participantes    quantidade_positiva NOT NULL DEFAULT 1,
+    finalidade           VARCHAR(200)        NOT NULL,
+    status               status_reserva      NOT NULL DEFAULT 'ATIVA',
+    criada_em            TIMESTAMPTZ         NOT NULL DEFAULT now(),
+    cancelada_em         TIMESTAMPTZ,
+    motivo_cancelamento  VARCHAR(200),
+    CONSTRAINT pk_reserva PRIMARY KEY (id),
+    CONSTRAINT fk_reserva_usuario FOREIGN KEY (usuario_id)
+        REFERENCES usuario (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_reserva_sala FOREIGN KEY (sala_id)
+        REFERENCES sala (id) ON DELETE RESTRICT,
+    -- início e fim preenchidos, e o fim depois do início
+    CONSTRAINT ck_reserva_periodo CHECK (
+        lower(periodo) IS NOT NULL AND upper(periodo) IS NOT NULL
+        AND lower(periodo) < upper(periodo)
+    ),
+    -- cancelada_em preenchido se, e somente se, a reserva está cancelada
+    CONSTRAINT ck_reserva_cancelamento CHECK (
+        (status = 'CANCELADA' AND cancelada_em IS NOT NULL)
+        OR (status = 'ATIVA' AND cancelada_em IS NULL)
+    ),
+    -- NÚCLEO DO PROJETO: duas reservas ATIVAS da mesma sala não podem se
+    -- sobrepor (&&). As canceladas ficam de fora (WHERE), liberando o horário.
+    CONSTRAINT sem_conflito EXCLUDE USING gist (
+        sala_id WITH =,
+        periodo WITH &&
+    ) WHERE (status = 'ATIVA')
+);
