@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Cria (se preciso) e inicia um cluster PostgreSQL só deste projeto, na
+# pasta .pgdata e porta 55432, e recria o banco "reservas" do zero rodando
+# todos os scripts SQL em ordem. Não toca em nenhum outro PostgreSQL.
+set -euo pipefail
+source "$(dirname "$0")/env.sh"
+
+if [ ! -f "$PGDATA/PG_VERSION" ]; then
+  echo ">> initdb em .pgdata"
+  PWFILE="$(mktemp)"; echo postgres_dev > "$PWFILE"
+  initdb -D "$PGDATA" -U postgres --auth=scram-sha-256 --pwfile="$PWFILE" \
+         --encoding=UTF8 --locale=C >/dev/null
+  rm -f "$PWFILE"
+  cat >> "$PGDATA/postgresql.conf" <<CONF
+listen_addresses = '127.0.0.1'
+port = $PGPORT
+unix_socket_directories = ''
+timezone = 'America/Fortaleza'
+log_timezone = 'America/Fortaleza'
+CONF
+fi
+
+if ! pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
+  echo ">> iniciando PostgreSQL na porta $PGPORT"
+  pg_ctl -D "$PGDATA" -l "$PGDATA/server.log" -w start >/dev/null
+fi
+
+# Recria o banco do projeto (só o "reservas" deste cluster).
+dropdb --if-exists --force -d "$SU_URL" reservas 2>/dev/null \
+  || dropdb --if-exists --force --maintenance-db="$SU_URL" reservas
+# Cria as roles só se ainda não existem (o servidor pode já ter sido usado antes).
+if [ -z "$(psql "$SU_URL" -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'reservas_owner'")" ]; then
+  psql "$SU_URL" -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/00_roles.sql"
+fi
+psql "$SU_URL" -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE reservas OWNER reservas_owner"
+psql "$SU_URL" -q -v ON_ERROR_STOP=1 -c "ALTER DATABASE reservas SET timezone = 'America/Fortaleza'"
+# No PG15+ o schema public pertence a pg_database_owner, isto é, ao dono do banco.
+
+for f in 01_schema; do
+  echo ">> $f.sql"
+  psql "$OWNER_URL" -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/$f.sql" >/dev/null
+done
+
+psql "$OWNER_URL" -At -c "SELECT 'reservas: ' || count(*) || ' | logs de auditoria: ' || (SELECT count(*) FROM log_reserva) FROM reserva"
+echo ">> pronto."
