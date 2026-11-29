@@ -121,3 +121,21 @@ CREATE TABLE reserva (
         periodo WITH &&
     ) WHERE (status = 'ATIVA')
 );
+
+-- ---------------------------------------------------------------------
+-- log_reserva (auditoria, preenchida só pelo trigger)
+-- reserva_id SEM foreign key, de propósito: o log precisa continuar
+-- existindo mesmo que a reserva seja apagada.
+-- ---------------------------------------------------------------------
+CREATE TABLE log_reserva (
+    id                SERIAL,
+    reserva_id        INTEGER        NOT NULL,
+    operacao          operacao_log   NOT NULL,
+    status_anterior   status_reserva,
+    status_novo       status_reserva,
+    periodo_anterior  TSTZRANGE,
+    periodo_novo      TSTZRANGE,
+    usuario_banco     VARCHAR(63)    NOT NULL DEFAULT session_user,
+    data_hora         TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    CONSTRAINT pk_log_reserva PRIMARY KEY (id)
+);
