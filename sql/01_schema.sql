@@ -63,3 +63,20 @@ CREATE TABLE recurso (
     CONSTRAINT pk_recurso PRIMARY KEY (id),
     CONSTRAINT uq_recurso_nome UNIQUE (nome)
 );
+
+-- ---------------------------------------------------------------------
+-- sala_recurso (relacionamento N:N entre sala e recurso, com atributo)
+-- ON DELETE CASCADE na sala: a associação não existe sem a sala.
+-- ON DELETE RESTRICT no recurso: não se apaga um tipo de recurso ainda
+-- instalado em salas; obriga uma decisão explícita.
+-- ---------------------------------------------------------------------
+CREATE TABLE sala_recurso (
+    sala_id     INTEGER             NOT NULL,
+    recurso_id  INTEGER             NOT NULL,
+    quantidade  quantidade_positiva NOT NULL DEFAULT 1,
+    CONSTRAINT pk_sala_recurso PRIMARY KEY (sala_id, recurso_id),
+    CONSTRAINT fk_sala_recurso_sala FOREIGN KEY (sala_id)
+        REFERENCES sala (id) ON DELETE CASCADE,
+    CONSTRAINT fk_sala_recurso_recurso FOREIGN KEY (recurso_id)
+        REFERENCES recurso (id) ON DELETE RESTRICT
+);
