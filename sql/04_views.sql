@@ -1,0 +1,28 @@
+-- =====================================================================
+-- 04_views.sql — visões e visão materializada
+-- =====================================================================
+-- Visão = tabela virtual: a consulta roda de novo a cada SELECT, então os
+-- dados estão sempre atualizados. Ela executa com os privilégios do DONO
+-- da visão: por isso a app_reservas lê a visão sem ter SELECT nas tabelas.
+-- As datas são convertidas para o horário local com AT TIME ZONE.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- v_agenda_dia — agenda de cada sala por dia (funcionalidade 1 da app)
+-- Uso: SELECT * FROM v_agenda_dia WHERE sala_codigo = 'LAB-01' AND dia = '2026-12-03';
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_agenda_dia AS
+SELECT
+    S.codigo                                                   AS sala_codigo,
+    S.nome                                                     AS sala_nome,
+    (lower(R.periodo) AT TIME ZONE 'America/Fortaleza')::DATE  AS dia,
+    (lower(R.periodo) AT TIME ZONE 'America/Fortaleza')::TIME  AS inicio,
+    (upper(R.periodo) AT TIME ZONE 'America/Fortaleza')::TIME  AS fim,
+    R.id                                                       AS reserva_id,
+    U.nome                                                     AS responsavel,
+    R.finalidade,
+    R.qtd_participantes
+FROM reserva R
+INNER JOIN sala    S ON S.id = R.sala_id
+INNER JOIN usuario U ON U.id = R.usuario_id
+WHERE R.status = 'ATIVA';
