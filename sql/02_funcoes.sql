@@ -100,3 +100,50 @@ BEGIN
     RETURN varId;
 END
 $$;
+
+-- ---------------------------------------------------------------------
+-- cancelar_reserva: só o dono (ou um ADMIN) cancela, e só antes do início.
+-- Não apaga a linha: muda o status. O EXCLUDE só considera reservas
+-- ATIVAS, então o horário fica livre na hora.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION cancelar_reserva(
+    p_reserva_id  INTEGER,
+    p_usuario_id  INTEGER,
+    p_motivo      VARCHAR DEFAULT NULL
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    varReserva  reserva%ROWTYPE;
+    varTipo     usuario.tipo%TYPE;
+BEGIN
+    -- FOR UPDATE trava a linha: dois cancelamentos ao mesmo tempo não se atropelam.
+    SELECT * INTO varReserva FROM reserva WHERE id = p_reserva_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Reserva % não existe.', p_reserva_id;
+    END IF;
+
+    SELECT tipo INTO varTipo FROM usuario WHERE id = p_usuario_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Usuário % não existe.', p_usuario_id;
+    END IF;
+
+    IF varReserva.usuario_id <> p_usuario_id AND varTipo <> 'ADMIN' THEN
+        RAISE EXCEPTION 'A reserva % pertence a outro usuário; só o dono ou um administrador pode cancelá-la.',
+            p_reserva_id;
+    ELSIF varReserva.status = 'CANCELADA' THEN
+        RAISE EXCEPTION 'A reserva % já está cancelada.', p_reserva_id;
+    ELSIF lower(varReserva.periodo) <= now() THEN
+        RAISE EXCEPTION 'A reserva % já começou ou terminou e não pode mais ser cancelada.', p_reserva_id;
+    END IF;
+
+    UPDATE reserva
+       SET status = 'CANCELADA',
+           cancelada_em = now(),
+           motivo_cancelamento = nullif(trim(p_motivo), '')
+     WHERE id = p_reserva_id;
+END
+$$;
