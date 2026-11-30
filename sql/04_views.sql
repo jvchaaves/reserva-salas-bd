@@ -55,3 +55,18 @@ SELECT
 FROM reserva R
 INNER JOIN usuario U ON U.id = R.usuario_id
 INNER JOIN sala    S ON S.id = R.sala_id;
+
+-- ---------------------------------------------------------------------
+-- v_salas e v_usuarios — listas para a aplicação montar os formulários
+-- (a app não tem acesso às tabelas, só às visões).
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_salas AS
+SELECT S.codigo, S.nome, S.tipo, S.bloco, S.capacidade,
+       (SELECT COUNT(*) FROM sala_recurso SR WHERE SR.sala_id = S.id) AS qtd_recursos
+FROM sala S
+WHERE S.ativa;
+
+CREATE OR REPLACE VIEW v_usuarios AS
+SELECT id, nome, matricula, tipo
+FROM usuario
+WHERE ativo;
