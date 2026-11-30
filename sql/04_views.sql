@@ -26,3 +26,32 @@ FROM reserva R
 INNER JOIN sala    S ON S.id = R.sala_id
 INNER JOIN usuario U ON U.id = R.usuario_id
 WHERE R.status = 'ATIVA';
+
+-- ---------------------------------------------------------------------
+-- v_reservas_usuario — histórico e reservas futuras de cada usuário.
+-- "situacao" é calculada na consulta (não é coluna): guardá-la geraria um
+-- dado que fica desatualizado sozinho com o passar do tempo.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW v_reservas_usuario AS
+SELECT
+    R.id                                                 AS reserva_id,
+    U.id                                                 AS usuario_id,
+    U.nome                                               AS usuario_nome,
+    U.tipo                                               AS usuario_tipo,
+    S.codigo                                             AS sala_codigo,
+    S.nome                                               AS sala_nome,
+    lower(R.periodo) AT TIME ZONE 'America/Fortaleza'    AS inicio,
+    upper(R.periodo) AT TIME ZONE 'America/Fortaleza'    AS fim,
+    R.finalidade,
+    R.qtd_participantes,
+    R.status,
+    CASE
+        WHEN R.status = 'CANCELADA'      THEN 'CANCELADA'
+        WHEN lower(R.periodo) > now()    THEN 'FUTURA'
+        WHEN upper(R.periodo) > now()    THEN 'EM ANDAMENTO'
+        ELSE                                  'REALIZADA'
+    END                                                  AS situacao,
+    R.motivo_cancelamento
+FROM reserva R
+INNER JOIN usuario U ON U.id = R.usuario_id
+INNER JOIN sala    S ON S.id = R.sala_id;
