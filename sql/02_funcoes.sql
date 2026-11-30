@@ -147,3 +147,41 @@ BEGIN
      WHERE id = p_reserva_id;
 END
 $$;
+
+-- ---------------------------------------------------------------------
+-- taxa_ocupacao: % das horas de funcionamento do mês em que a sala ficou
+-- reservada (só reservas ATIVAS). Como toda reserva começa e termina no
+-- mesmo dia, ela pertence ao mês em que começa.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION taxa_ocupacao(p_sala_id INTEGER, p_mes DATE)
+RETURNS NUMERIC
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    inicioMes  TIMESTAMPTZ;
+    fimMes     TIMESTAMPTZ;
+    horas      NUMERIC;
+BEGIN
+    IF p_mes IS NULL THEN
+        RAISE EXCEPTION 'Informe o mês.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM sala WHERE id = p_sala_id) THEN
+        RAISE EXCEPTION 'Sala % não existe.', p_sala_id;
+    END IF;
+
+    inicioMes := date_trunc('month', p_mes);
+    fimMes    := inicioMes + INTERVAL '1 month';
+
+    SELECT COALESCE(SUM(extract(epoch FROM upper(periodo) - lower(periodo))), 0) / 3600
+      INTO horas
+      FROM reserva
+     WHERE sala_id = p_sala_id
+       AND status  = 'ATIVA'
+       AND lower(periodo) >= inicioMes
+       AND lower(periodo) <  fimMes;
+
+    RETURN round(100 * horas / horas_disponiveis_mes(p_mes), 2);
+END
+$$;
