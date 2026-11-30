@@ -99,3 +99,49 @@ CREATE TRIGGER reserva_regras
     FOR EACH ROW
     WHEN (NEW.status = 'ATIVA')
     EXECUTE FUNCTION trg_reserva_regras();
+
+-- ---------------------------------------------------------------------
+-- (a) GATILHO DE AUDITORIA — AFTER INSERT OR UPDATE OR DELETE, FOR EACH ROW
+-- AFTER: só registra o que foi de fato gravado (se a regra barrar no
+-- BEFORE ou o EXCLUDE recusar, não há log). O log faz parte da mesma
+-- transação: se ela sofrer ROLLBACK, o log some junto.
+-- TG_OP diz qual comando disparou o gatilho (INSERT, UPDATE ou DELETE).
+-- session_user grava quem conectou (ex.: app_reservas). "user" gravaria o
+-- dono do banco, porque a escrita acontece dentro de uma function
+-- SECURITY DEFINER.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_reserva_auditoria()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO log_reserva (reserva_id, operacao, status_novo, periodo_novo)
+        VALUES (NEW.id, 'INSERCAO', NEW.status, NEW.periodo);
+        RETURN NEW;
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF OLD.status = 'ATIVA' AND NEW.status = 'CANCELADA' THEN
+            INSERT INTO log_reserva (reserva_id, operacao, status_anterior, status_novo,
+                                     periodo_anterior, periodo_novo)
+            VALUES (NEW.id, 'CANCELAMENTO', OLD.status, NEW.status, OLD.periodo, NEW.periodo);
+        ELSE
+            INSERT INTO log_reserva (reserva_id, operacao, status_anterior, status_novo,
+                                     periodo_anterior, periodo_novo)
+            VALUES (NEW.id, 'ALTERACAO', OLD.status, NEW.status, OLD.periodo, NEW.periodo);
+        END IF;
+        RETURN NEW;
+
+    ELSE -- DELETE
+        INSERT INTO log_reserva (reserva_id, operacao, status_anterior, periodo_anterior)
+        VALUES (OLD.id, 'EXCLUSAO', OLD.status, OLD.periodo);
+        RETURN OLD;
+    END IF;
+END
+$$;
+
+CREATE TRIGGER reserva_auditoria
+    AFTER INSERT OR UPDATE OR DELETE
+    ON reserva
+    FOR EACH ROW
+    EXECUTE FUNCTION trg_reserva_auditoria();
