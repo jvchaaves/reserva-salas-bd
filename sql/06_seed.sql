@@ -108,3 +108,52 @@ INNER JOIN (VALUES (0,'Silva'), (1,'Santos'), (2,'Souza'), (3,'Lima'), (4,'Costa
                    (5,'Ferreira'), (6,'Almeida'), (7,'Ribeiro'), (8,'Carvalho'), (9,'Gomes'),
                    (10,'Martins'), (11,'Araujo'), (12,'Rocha'), (13,'Barbosa'), (14,'Cavalcanti'))
            AS SN(k, sobrenome) ON SN.k = (G.i * 11) % 15;
+
+-- ---------------------------------------------------------------------
+-- Reservas PASSADAS em massa (~7 meses). Inseridas direto na tabela
+-- (sem criar_reserva, que recusa datas passadas), mas o GATILHO de regras
+-- e o EXCLUDE continuam valendo para cada linha.
+-- Sem conflito por construção: cada sala usa faixas fixas de 2 h
+-- (07, 09, ..., 19 h), e cada reserva cabe dentro da sua faixa (1 h ou 2 h).
+-- Cada sala tem uma "popularidade" diferente, para o ranking ter graça.
+-- Os usuários gerados (ids 5 a 200) estão todos ativos.
+-- ---------------------------------------------------------------------
+INSERT INTO reserva (usuario_id, sala_id, periodo, qtd_participantes, finalidade,
+                     status, criada_em, cancelada_em, motivo_cancelamento)
+SELECT
+    E.usuario_id,
+    E.sala_id,
+    tstzrange(E.inicio, E.inicio + E.horas * INTERVAL '1 hour', '[)'),
+    E.participantes,
+    F.finalidade,
+    CASE WHEN E.cancelada THEN 'CANCELADA'::status_reserva ELSE 'ATIVA'::status_reserva END,
+    E.inicio - (1 + E.antecedencia) * INTERVAL '1 day',
+    CASE WHEN E.cancelada THEN E.inicio - INTERVAL '5 hours' END,
+    CASE WHEN E.cancelada THEN 'Evento remarcado' END
+FROM (
+    SELECT C.sala_id,
+           (C.dia + C.hora * INTERVAL '1 hour') AT TIME ZONE 'America/Fortaleza' AS inicio,
+           CASE WHEN random() < 0.7 THEN 2 ELSE 1 END                          AS horas,
+           5 + floor(random() * 196)::INTEGER                                  AS usuario_id,
+           1 + floor(random() * C.capacidade)::INTEGER                         AS participantes,
+           floor(random() * 8)::INTEGER                                        AS k_finalidade,
+           floor(random() * 14)::INTEGER                                       AS antecedencia,
+           random() < 0.07                                                     AS cancelada
+    FROM (
+        SELECT S.id AS sala_id, S.capacidade, D::DATE AS dia, H AS hora,
+               extract(isodow FROM D) AS dia_semana,
+               CASE S.tipo WHEN 'LABORATORIO' THEN 0.80
+                           WHEN 'SALA_AULA'   THEN 0.65
+                           WHEN 'AUDITORIO'   THEN 0.30
+                           ELSE 0.50 END - (S.id % 4) * 0.05 AS popularidade
+        FROM sala S
+        CROSS JOIN generate_series(current_date - 210, current_date - 1, INTERVAL '1 day') AS D
+        CROSS JOIN generate_series(7, 19, 2) AS H
+        WHERE S.ativa
+    ) C
+    WHERE C.dia_semana < 7                                            -- sem domingos
+      AND random() < C.popularidade * CASE WHEN C.dia_semana = 6 THEN 0.3 ELSE 1 END
+) E
+INNER JOIN (VALUES (0,'Aula'), (1,'Monitoria'), (2,'Reunião de projeto'), (3,'Prova'),
+                   (4,'Defesa de TCC'), (5,'Grupo de estudos'), (6,'Minicurso'), (7,'Palestra'))
+           AS F(k, finalidade) ON F.k = E.k_finalidade;
