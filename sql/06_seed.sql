@@ -157,3 +157,42 @@ FROM (
 INNER JOIN (VALUES (0,'Aula'), (1,'Monitoria'), (2,'Reunião de projeto'), (3,'Prova'),
                    (4,'Defesa de TCC'), (5,'Grupo de estudos'), (6,'Minicurso'), (7,'Palestra'))
            AS F(k, finalidade) ON F.k = E.k_finalidade;
+
+-- ---------------------------------------------------------------------
+-- Reservas FUTURAS da demonstração, pelo caminho oficial (criar_reserva).
+-- ---------------------------------------------------------------------
+SELECT criar_reserva(2, 'LAB-01', (current_date + 1 + TIME '08:00') AT TIME ZONE 'America/Fortaleza',
+                     (current_date + 1 + TIME '10:00') AT TIME ZONE 'America/Fortaleza', 25, 'Aula de Banco de Dados');
+SELECT criar_reserva(2, 'LAB-01', (current_date + 1 + TIME '14:00') AT TIME ZONE 'America/Fortaleza',
+                     (current_date + 1 + TIME '16:00') AT TIME ZONE 'America/Fortaleza', 25, 'Laboratório de SQL');
+SELECT criar_reserva(3, 'LAB-01', (current_date + 1 + TIME '10:00') AT TIME ZONE 'America/Fortaleza',
+                     (current_date + 1 + TIME '11:30') AT TIME ZONE 'America/Fortaleza', 6,  'Grupo de estudos');
+
+-- ---------------------------------------------------------------------
+-- Demais reservas FUTURAS (próximos 14 dias), também sem conflito por
+-- construção: no máximo uma reserva por sala e dia, às 09:00 ou às 14:00.
+-- ROW_NUMBER() distribui os usuários 5..200 em rodízio, então ninguém
+-- passa do limite de 3 reservas futuras. O gatilho confere cada linha.
+-- ---------------------------------------------------------------------
+INSERT INTO reserva (usuario_id, sala_id, periodo, qtd_participantes, finalidade)
+SELECT
+    5 + (ROW_NUMBER() OVER (ORDER BY C.dia, C.sala_id) - 1) % 196,
+    C.sala_id,
+    tstzrange((C.dia + C.hora * INTERVAL '1 hour') AT TIME ZONE 'America/Fortaleza',
+              (C.dia + (C.hora + 2) * INTERVAL '1 hour') AT TIME ZONE 'America/Fortaleza', '[)'),
+    1 + floor(random() * least(C.capacidade, 20))::INTEGER,
+    'Reserva gerada na carga'
+FROM (
+    SELECT S.id AS sala_id, S.codigo, S.capacidade, D::DATE AS dia,
+           CASE WHEN (S.id + extract(day FROM D)::INTEGER) % 2 = 0 THEN 9 ELSE 14 END AS hora
+    FROM sala S
+    CROSS JOIN generate_series(current_date + 1, current_date + 14, INTERVAL '1 day') AS D
+    WHERE S.ativa
+      AND extract(isodow FROM D) < 7
+      AND random() < 0.5
+) C
+WHERE NOT (C.codigo = 'LAB-01' AND C.dia = current_date + 1);   -- LAB-01 amanhã é da demonstração
+
+-- Materializa o relatório e atualiza as estatísticas usadas pelo planejador.
+REFRESH MATERIALIZED VIEW mv_ocupacao_mensal;
+ANALYZE usuario, sala, recurso, sala_recurso, reserva, log_reserva, mv_ocupacao_mensal;
