@@ -36,7 +36,7 @@ psql "$SU_URL" -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE reservas OWNER reservas
 psql "$SU_URL" -q -v ON_ERROR_STOP=1 -c "ALTER DATABASE reservas SET timezone = 'America/Fortaleza'"
 # No PG15+ o schema public pertence a pg_database_owner, isto é, ao dono do banco.
 
-for f in 01_schema 02_funcoes 03_triggers 04_views; do
+for f in 01_schema 02_funcoes 03_triggers 04_views 05_seguranca; do
   echo ">> $f.sql"
   psql "$OWNER_URL" -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/$f.sql" >/dev/null
 done
