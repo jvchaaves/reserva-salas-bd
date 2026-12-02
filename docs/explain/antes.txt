@@ -1,0 +1,75 @@
+-- índices existentes em reserva:
+pk_reserva
+sem_conflito
+
+=== Q1: reservas de um usuário (v_reservas_usuario) ===
+                                     QUERY PLAN                                     
+------------------------------------------------------------------------------------
+ Sort (actual time=1.233..1.237 rows=73 loops=1)
+   Sort Key: ((lower(r.periodo) AT TIME ZONE 'America/Fortaleza'::text)) DESC
+   Sort Method: quicksort  Memory: 35kB
+   Buffers: shared hit=170
+   ->  Hash Join (actual time=0.076..1.192 rows=73 loops=1)
+         Hash Cond: (r.sala_id = s.id)
+         Buffers: shared hit=167
+         ->  Nested Loop (actual time=0.016..1.066 rows=73 loops=1)
+               Buffers: shared hit=158
+               ->  Seq Scan on usuario u (actual time=0.010..0.022 rows=1 loops=1)
+                     Filter: (id = 42)
+                     Rows Removed by Filter: 199
+                     Buffers: shared hit=3
+               ->  Seq Scan on reserva r (actual time=0.005..1.030 rows=73 loops=1)
+                     Filter: (usuario_id = 42)
+                     Rows Removed by Filter: 11882
+                     Buffers: shared hit=155
+         ->  Hash (actual time=0.015..0.015 rows=20 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 10kB
+               Buffers: shared hit=1
+               ->  Seq Scan on sala s (actual time=0.003..0.004 rows=20 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=325
+ Planning Time: 1.077 ms
+ Execution Time: 1.315 ms
+(26 rows)
+
+=== Q2: contagem feita pelo trigger a cada nova reserva ===
+                                               QUERY PLAN                                                
+---------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=1.014..1.015 rows=1 loops=1)
+   Buffers: shared hit=155
+   ->  Seq Scan on reserva (actual time=0.996..1.003 rows=1 loops=1)
+         Filter: ((usuario_id = 42) AND (status = 'ATIVA'::status_reserva) AND (lower(periodo) > now()))
+         Rows Removed by Filter: 11954
+         Buffers: shared hit=155
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.062 ms
+ Execution Time: 1.034 ms
+(10 rows)
+
+=== Q3: reservas de uma semana em todas as salas ===
+                                                 QUERY PLAN                                                 
+------------------------------------------------------------------------------------------------------------
+ Sort (actual time=1.803..1.820 rows=427 loops=1)
+   Sort Key: (lower(r.periodo))
+   Sort Method: quicksort  Memory: 55kB
+   Buffers: shared hit=159
+   ->  Hash Join (actual time=0.196..1.732 rows=427 loops=1)
+         Hash Cond: (r.sala_id = s.id)
+         Buffers: shared hit=156
+         ->  Seq Scan on reserva r (actual time=0.181..1.652 rows=427 loops=1)
+               Filter: ((lower(periodo) >= (CURRENT_DATE - 30)) AND (lower(periodo) < (CURRENT_DATE - 23)))
+               Rows Removed by Filter: 11528
+               Buffers: shared hit=155
+         ->  Hash (actual time=0.007..0.008 rows=20 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=1
+               ->  Seq Scan on sala s (actual time=0.002..0.003 rows=20 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=17
+ Planning Time: 0.106 ms
+ Execution Time: 1.853 ms
+(20 rows)
+

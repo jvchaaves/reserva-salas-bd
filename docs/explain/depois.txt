@@ -1,0 +1,83 @@
+-- índices existentes em reserva:
+pk_reserva
+sem_conflito
+idx_reserva_usuario_inicio
+idx_reserva_inicio
+
+=== Q1: reservas de um usuário (v_reservas_usuario) ===
+                                                     QUERY PLAN                                                     
+--------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=0.379..0.382 rows=73 loops=1)
+   Sort Key: ((lower(r.periodo) AT TIME ZONE 'America/Fortaleza'::text)) DESC
+   Sort Method: quicksort  Memory: 35kB
+   Buffers: shared hit=73
+   ->  Hash Join (actual time=0.096..0.333 rows=73 loops=1)
+         Hash Cond: (r.sala_id = s.id)
+         Buffers: shared hit=70
+         ->  Nested Loop (actual time=0.038..0.217 rows=73 loops=1)
+               Buffers: shared hit=61
+               ->  Seq Scan on usuario u (actual time=0.008..0.020 rows=1 loops=1)
+                     Filter: (id = 42)
+                     Rows Removed by Filter: 199
+                     Buffers: shared hit=3
+               ->  Bitmap Heap Scan on reserva r (actual time=0.024..0.180 rows=73 loops=1)
+                     Recheck Cond: (usuario_id = 42)
+                     Heap Blocks: exact=56
+                     Buffers: shared hit=58
+                     ->  Bitmap Index Scan on idx_reserva_usuario_inicio (actual time=0.013..0.013 rows=73 loops=1)
+                           Index Cond: (usuario_id = 42)
+                           Buffers: shared hit=2
+         ->  Hash (actual time=0.015..0.015 rows=20 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 10kB
+               Buffers: shared hit=1
+               ->  Seq Scan on sala s (actual time=0.004..0.006 rows=20 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=368
+ Planning Time: 1.185 ms
+ Execution Time: 0.466 ms
+(29 rows)
+
+=== Q2: contagem feita pelo trigger a cada nova reserva ===
+                                               QUERY PLAN                                               
+--------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.011..0.011 rows=1 loops=1)
+   Buffers: shared hit=3
+   ->  Index Scan using idx_reserva_usuario_inicio on reserva (actual time=0.004..0.004 rows=1 loops=1)
+         Index Cond: ((usuario_id = 42) AND (lower(periodo) > now()))
+         Filter: (status = 'ATIVA'::status_reserva)
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=27
+ Planning Time: 0.101 ms
+ Execution Time: 0.025 ms
+(10 rows)
+
+=== Q3: reservas de uma semana em todas as salas ===
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=0.260..0.275 rows=427 loops=1)
+   Sort Key: (lower(r.periodo))
+   Sort Method: quicksort  Memory: 55kB
+   Buffers: shared hit=22
+   ->  Hash Join (actual time=0.037..0.190 rows=427 loops=1)
+         Hash Cond: (r.sala_id = s.id)
+         Buffers: shared hit=19
+         ->  Bitmap Heap Scan on reserva r (actual time=0.024..0.092 rows=427 loops=1)
+               Recheck Cond: ((lower(periodo) >= (CURRENT_DATE - 30)) AND (lower(periodo) < (CURRENT_DATE - 23)))
+               Heap Blocks: exact=12
+               Buffers: shared hit=18
+               ->  Bitmap Index Scan on idx_reserva_inicio (actual time=0.021..0.021 rows=427 loops=1)
+                     Index Cond: ((lower(periodo) >= (CURRENT_DATE - 30)) AND (lower(periodo) < (CURRENT_DATE - 23)))
+                     Buffers: shared hit=6
+         ->  Hash (actual time=0.006..0.007 rows=20 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=1
+               ->  Seq Scan on sala s (actual time=0.002..0.004 rows=20 loops=1)
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=10
+ Planning Time: 0.090 ms
+ Execution Time: 0.306 ms
+(23 rows)
+
