@@ -199,8 +199,10 @@ BEGIN
         RAISE EXCEPTION 'Sala % não existe.', p_sala_id;
     END IF;
 
-    inicioMes := date_trunc('month', p_mes);
-    fimMes    := inicioMes + INTERVAL '1 month';
+    -- O mês começa à meia-noite de Fortaleza, como na mv_ocupacao_mensal,
+    -- e não no fuso de quem está conectado.
+    inicioMes := date_trunc('month', p_mes)::TIMESTAMP AT TIME ZONE 'America/Fortaleza';
+    fimMes    := (date_trunc('month', p_mes) + INTERVAL '1 month')::TIMESTAMP AT TIME ZONE 'America/Fortaleza';
 
     SELECT COALESCE(SUM(extract(epoch FROM upper(periodo) - lower(periodo))), 0) / 3600
       INTO horas

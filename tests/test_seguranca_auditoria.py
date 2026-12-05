@@ -82,6 +82,16 @@ def test_taxa_ocupacao_bate_com_a_materialized_view(owner):
     assert divergentes == []
 
 
+def test_taxa_ocupacao_nao_depende_do_fuso_da_sessao(owner):
+    """O mês é sempre o de Fortaleza, mesmo se a sessão estiver em outro fuso."""
+    owner.execute("REFRESH MATERIALIZED VIEW mv_ocupacao_mensal")
+    owner.execute("SET LOCAL timezone = 'Asia/Tokyo'")
+    diferentes = owner.execute(
+        "SELECT count(*) FROM mv_ocupacao_mensal WHERE taxa_ocupacao <> taxa_ocupacao(sala_id, mes)"
+    ).fetchone()[0]
+    assert diferentes == 0
+
+
 def test_taxa_ocupacao_calculo_manual(owner, novo_usuario):
     """Uma reserva de 15 h num mês de 30 dias (30 × 15 h = 450 h) dá 15/450 = 3,33 %."""
     sala = owner.execute(
