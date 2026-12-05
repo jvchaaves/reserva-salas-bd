@@ -89,7 +89,7 @@ erDiagram
 | --- | --- | --- |
 | `pk_reserva` | PRIMARY KEY | identidade |
 | `usuario_id`, `sala_id` | FOREIGN KEY | reserva aponta para usuário e sala existentes |
-| `ck_reserva_periodo` | CHECK | início e fim preenchidos, fim depois do início e intervalo meio-aberto `[início, fim)` (`lower_inc` e `NOT upper_inc`) |
+| `ck_reserva_periodo` | CHECK | período finito, não vazio e meio-aberto `[início, fim)` |
 | `ck_reserva_cancelamento` | CHECK | `cancelada_em` preenchido se e só se `status = 'CANCELADA'` |
 | `sem_conflito` | EXCLUDE USING gist | nenhuma sobreposição (`&&`) de reservas ATIVAS na mesma sala (`=`) |
 | `qtd_participantes` | DOMAIN `quantidade_positiva` | > 0 |

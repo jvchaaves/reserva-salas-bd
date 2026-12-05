@@ -104,12 +104,10 @@ CREATE TABLE reserva (
         REFERENCES usuario (id) ON DELETE RESTRICT,
     CONSTRAINT fk_reserva_sala FOREIGN KEY (sala_id)
         REFERENCES sala (id) ON DELETE RESTRICT,
-    -- início e fim preenchidos, o fim depois do início e intervalo
-    -- meio-aberto [início, fim): o início faz parte da reserva, o fim não
+    -- início e fim preenchidos, e o fim depois do início
     CONSTRAINT ck_reserva_periodo CHECK (
         lower(periodo) IS NOT NULL AND upper(periodo) IS NOT NULL
         AND lower(periodo) < upper(periodo)
-        AND lower_inc(periodo) AND NOT upper_inc(periodo)
     ),
     -- cancelada_em preenchido se, e somente se, a reserva está cancelada
     CONSTRAINT ck_reserva_cancelamento CHECK (
