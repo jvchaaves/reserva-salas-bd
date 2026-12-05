@@ -4,15 +4,7 @@ Projeto de Banco de Dados: interface web mínima em Python (FastAPI + psycopg 3,
 
 ## Como rodar
 
-Requisitos: PostgreSQL 16 e [uv](https://docs.astral.sh/uv/). Os comandos abaixo rodam em macOS, Linux e Windows (no Windows, pelo Git Bash).
-
-| Sistema | Instalar o PostgreSQL 16 | Pasta dos binários |
-| --- | --- | --- |
-| macOS | `brew install postgresql@16` | `/opt/homebrew/opt/postgresql@16/bin` |
-| Linux (Debian/Ubuntu) | `sudo apt install postgresql-16` | `/usr/lib/postgresql/16/bin` |
-| Windows | `winget install PostgreSQL.PostgreSQL.16` | `C:\Program Files\PostgreSQL\16\bin` |
-
-O `scripts/env.sh` procura os binários nessas pastas. Se o PostgreSQL estiver em outro lugar, informe a pasta antes de rodar os scripts, por exemplo `export PG_BIN="/caminho/do/postgresql/bin"`.
+Requisitos: PostgreSQL 16 (`brew install postgresql@16`) e [uv](https://docs.astral.sh/uv/).
 
 ```bash
 bash scripts/setup_db.sh

@@ -26,17 +26,17 @@ SQL
 )
 
 rodar() {  # aquece o cache uma vez e mede na segunda execução
-  printf '%s\n' "$CONSULTAS" | psql -q -f - "$OWNER_URL" >/dev/null
-  printf '%s\n' "$CONSULTAS" | psql -q -f - "$OWNER_URL"
+  printf '%s\n' "$CONSULTAS" | psql "$OWNER_URL" -q -f - >/dev/null
+  printf '%s\n' "$CONSULTAS" | psql "$OWNER_URL" -q -f -
 }
 
 echo ">> ANTES: removendo índices"
-psql -q -c "DROP INDEX IF EXISTS idx_reserva_usuario_inicio, idx_reserva_inicio; ANALYZE reserva;" "$OWNER_URL"
-{ echo "-- índices existentes em reserva:"; psql -At -c "SELECT indexname FROM pg_indexes WHERE tablename='reserva'" "$OWNER_URL"; echo; rodar; } > "$OUT/antes.txt" 2>&1
+psql "$OWNER_URL" -q -c "DROP INDEX IF EXISTS idx_reserva_usuario_inicio, idx_reserva_inicio; ANALYZE reserva;"
+{ echo "-- índices existentes em reserva:"; psql "$OWNER_URL" -At -c "SELECT indexname FROM pg_indexes WHERE tablename='reserva'"; echo; rodar; } > "$OUT/antes.txt" 2>&1
 
 echo ">> DEPOIS: criando índices"
-psql -q -f "$RAIZ/sql/08_indices.sql" "$OWNER_URL"
-{ echo "-- índices existentes em reserva:"; psql -At -c "SELECT indexname FROM pg_indexes WHERE tablename='reserva'" "$OWNER_URL"; echo; rodar; } > "$OUT/depois.txt" 2>&1
+psql "$OWNER_URL" -q -f "$RAIZ/sql/08_indices.sql"
+{ echo "-- índices existentes em reserva:"; psql "$OWNER_URL" -At -c "SELECT indexname FROM pg_indexes WHERE tablename='reserva'"; echo; rodar; } > "$OUT/depois.txt" 2>&1
 
 grep -E "===|Execution Time|Scan on|Scan using" "$OUT/antes.txt"  | sed 's/^/ANTES  /'
 grep -E "===|Execution Time|Scan on|Scan using" "$OUT/depois.txt" | sed 's/^/DEPOIS /'
