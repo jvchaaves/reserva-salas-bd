@@ -27,7 +27,7 @@ Escolha uma data futura sem reservas, por exemplo daqui a 40 dias, e troque `202
 
 **Variação:** no passo 5, dê `ROLLBACK;` em A. Aí B **consegue** reservar (é só dar `COMMIT;` em B).
 
-Para ver a espera durante o passo 4, abra um terceiro terminal como superusuário (`psql "$SU_URL" -d reservas`):
+Para ver a espera durante o passo 4, abra um terceiro terminal como superusuário (`psql "${SU_URL%/postgres}/reservas"`):
 
 ```sql
 SELECT pid, locktype, mode, granted FROM pg_locks WHERE NOT granted;
