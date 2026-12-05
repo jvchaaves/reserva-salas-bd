@@ -26,6 +26,7 @@ from fastapi.responses import HTMLResponse
 
 FUSO = ZoneInfo("America/Fortaleza")
 DSN_PADRAO = "postgresql://app_reservas:app_dev_123@127.0.0.1:55432/reservas"
+INT_MAX = 2**31 - 1  # maior valor do tipo INTEGER do PostgreSQL
 
 app = FastAPI(title="Reserva de Salas", docs_url=None, redoc_url=None)
 
@@ -69,9 +70,12 @@ def ler_mes(texto: str) -> date:
 
 def ler_inteiro(texto: str, campo: str) -> int:
     try:
-        return int(texto.strip())
+        n = int(texto.strip())
     except ValueError:
         raise ValueError(f"{campo} precisa ser um número inteiro.") from None
+    if not -INT_MAX - 1 <= n <= INT_MAX:  # não cabe no tipo INTEGER dos parâmetros das functions
+        raise ValueError(f"{campo} precisa ser um número inteiro de até 10 dígitos.")
+    return n
 
 
 def juntar(dia: date, hora: str) -> datetime:

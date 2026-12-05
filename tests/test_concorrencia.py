@@ -49,7 +49,9 @@ def test_segunda_sessao_espera_e_e_recusada_apos_commit():
         assert isinstance(res.get("erro"), errors.ExclusionViolation)
         # B passou pela conferência da function (não enxergava a linha de A, ainda
         # sem COMMIT) e foi barrada pela constraint EXCLUDE, que é a garantia real.
-        assert "sem_conflito" in res["erro"].diag.message_primary
+        # A function só troca a mensagem interna da constraint por uma clara.
+        assert res["erro"].diag.constraint_name == "sem_conflito"
+        assert "Conflito de horário" in res["erro"].diag.message_primary
         assert res["esperou"] >= 0.9
     finally:
         _limpar(ids)

@@ -85,6 +85,24 @@ def test_entrada_mal_formada_nao_chega_ao_banco(cliente):
     assert "Usuário precisa ser um número inteiro." in r.text
 
 
+def test_numero_grande_demais_nao_chega_ao_banco(cliente):
+    r = cliente.post("/reservar", data=dict(usuario="99999999999", sala="LAB-01", dia=AMANHA, inicio="09:00",
+                                            fim="10:00", participantes="5", finalidade="x"))
+    assert "Usuário precisa ser um número inteiro de até 10 dígitos." in r.text
+
+
+@pytest.mark.parametrize("campos, trecho", [
+    (dict(participantes="0"), "participantes deve ser maior que zero"),
+    (dict(finalidade="a" * 201), "no máximo 200 caracteres"),
+])
+def test_limites_das_colunas_exibem_mensagem_do_banco(cliente, campos, trecho):
+    dados = dict(usuario="3", sala="LAB-01", dia=DIA_LIVRE.isoformat(), inicio="09:00", fim="10:00",
+                 participantes="5", finalidade="Teste web") | campos
+    r = cliente.post("/reservar", data=dados)
+    assert 'class="aviso erro"' in r.text
+    assert trecho in r.text
+
+
 def test_cancelar_reserva_de_outro_usuario_e_recusado(cliente):
     with psycopg.connect(OWNER_DSN) as conn:
         (rid,) = conn.execute(
