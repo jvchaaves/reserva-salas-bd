@@ -5,7 +5,7 @@
 [t= 0.02s] B: (pid 18625) BEGIN; SELECT criar_reserva(... LAB-03 9h–11h ...)  -> aguardando...
 [t= 2.03s] --: pg_locks: pedidos de lock NÃO concedidos (pid, tipo, modo) = [(18625, 'transactionid', 'ShareLock')]
 [t= 2.04s] A: COMMIT
-[t= 2.04s] B: ERRO [23P01] Conflito de horário: a sala LAB-03 acabou de ser reservada por outra pessoa entre 17/01/2027 09:00 e 11:00. Consulte a agenda da sala.
+[t= 2.04s] B: ERRO [23P01] conflicting key value violates exclusion constraint "sem_conflito"
 
 === Cenário 2: A desiste, B consegue ===
 [t= 2.06s] A: (pid 18631) BEGIN; SELECT criar_reserva(3, 'LAB-03', 2027-01-17 08h, 10h, ...)

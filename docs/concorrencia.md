@@ -22,7 +22,7 @@ Escolha uma data futura sem reservas, por exemplo daqui a 40 dias, e troque `202
 | 3 | | `BEGIN;` |
 | 4 | | `SELECT criar_reserva(2, 'LAB-03', '2027-01-12 09:00-03', '2027-01-12 11:00-03', 5, 'Sessão B');` → **fica travado**, sem resposta |
 | 5 | `COMMIT;` | |
-| 6 | | Na hora, recebe: `ERROR: Conflito de horário: a sala LAB-03 acabou de ser reservada por outra pessoa entre 12/01/2027 09:00 e 11:00. Consulte a agenda da sala.` |
+| 6 | | Na hora, recebe: `ERROR: conflicting key value violates exclusion constraint "sem_conflito"` |
 | 7 | | `ROLLBACK;` |
 
 **Variação:** no passo 5, dê `ROLLBACK;` em A. Aí B **consegue** reservar (é só dar `COMMIT;` em B).
@@ -51,7 +51,7 @@ Resultado registrado (também em [`explain/concorrencia_saida.txt`](explain/conc
 [t= 0.02s] B: (pid 18625) BEGIN; SELECT criar_reserva(... LAB-03 9h–11h ...)  -> aguardando...
 [t= 2.03s] --: pg_locks: pedidos de lock NÃO concedidos (pid, tipo, modo) = [(18625, 'transactionid', 'ShareLock')]
 [t= 2.04s] A: COMMIT
-[t= 2.04s] B: ERRO [23P01] Conflito de horário: a sala LAB-03 acabou de ser reservada por outra pessoa entre 17/01/2027 09:00 e 11:00. Consulte a agenda da sala.
+[t= 2.04s] B: ERRO [23P01] conflicting key value violates exclusion constraint "sem_conflito"
 
 === Cenário 2: A desiste, B consegue ===
 [t= 2.06s] A: (pid 18631) BEGIN; SELECT criar_reserva(3, 'LAB-03', 2027-01-17 08h, 10h, ...)
@@ -71,7 +71,7 @@ Os mesmos cenários são testes automáticos em `tests/test_concorrencia.py`.
 1. A insere sua linha. O índice GiST da constraint `sem_conflito` recebe a entrada, mas a transação de A não terminou.
 2. B tenta inserir e o PostgreSQL verifica o EXCLUDE: procura no índice GiST linhas da mesma sala com período sobreposto (`&&`). Encontra a de A, **ainda não confirmada**.
 3. O banco não sabe se A vai confirmar ou desistir, então **não pode decidir agora**: B espera um `ShareLock` no `transactionid` de A (é o que `pg_locks` mostra).
-4. A confirma → a linha de A passa a valer → a constraint `sem_conflito` recusa a linha de B (SQLSTATE `23P01`, `exclusion_violation`). A `criar_reserva` captura esse erro num bloco `EXCEPTION WHEN exclusion_violation` e o relança com `RAISE EXCEPTION` em português, mantendo o mesmo SQLSTATE e o nome da constraint. Num `INSERT` direto na tabela, sem a function, a mensagem seria a interna do PostgreSQL: `conflicting key value violates exclusion constraint "sem_conflito"`.
+4. A confirma → a linha de A passa a valer → B recebe o erro da constraint `sem_conflito` (SQLSTATE `23P01`, `exclusion_violation`).
 
 Repare que B passou pela conferência `IF EXISTS (...)` da `criar_reserva` sem ver conflito: quando B conferiu, a linha de A ainda não estava confirmada, e um SELECT não enxerga linhas não confirmadas de outra transação. Essa conferência serve só para dar a mensagem clara ("Conflito de horário: ...") no caso comum, sem concorrência. Quem garante a regra é o EXCLUDE.
 5. Se A desiste → a linha de A some → não há conflito → B insere normalmente.

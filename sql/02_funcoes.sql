@@ -61,18 +61,6 @@ BEGIN
         RAISE EXCEPTION 'Informe a finalidade da reserva.';
     END IF;
 
-    -- Limites das colunas (DOMAIN quantidade_positiva e VARCHAR(200)): sem
-    -- estas conferências o usuário veria o erro interno do PostgreSQL.
-    IF p_qtd_participantes <= 0 THEN
-        RAISE EXCEPTION 'A quantidade de participantes deve ser maior que zero (informado: %).',
-            p_qtd_participantes;
-    END IF;
-
-    IF length(trim(p_finalidade)) > 200 THEN
-        RAISE EXCEPTION 'A finalidade deve ter no máximo 200 caracteres (informados: %).',
-            length(trim(p_finalidade));
-    END IF;
-
     IF NOT EXISTS (SELECT 1 FROM usuario WHERE id = p_usuario_id) THEN
         RAISE EXCEPTION 'Usuário % não existe.', p_usuario_id;
     END IF;
@@ -105,20 +93,9 @@ BEGIN
             varSala.codigo, to_char(p_inicio, 'DD/MM/YYYY HH24:MI'), to_char(p_fim, 'HH24:MI');
     END IF;
 
-    -- Com duas sessões ao mesmo tempo, a conferência acima não vê a reserva
-    -- ainda não confirmada da outra e quem recusa é o EXCLUDE. O bloco
-    -- EXCEPTION só troca a mensagem interna da constraint por uma clara; o
-    -- código do erro (exclusion_violation) e o nome da constraint continuam.
-    BEGIN
-        INSERT INTO reserva (usuario_id, sala_id, periodo, qtd_participantes, finalidade)
-        VALUES (p_usuario_id, varSala.id, varPeriodo, p_qtd_participantes, trim(p_finalidade))
-        RETURNING id INTO varId;
-    EXCEPTION
-        WHEN exclusion_violation THEN
-            RAISE EXCEPTION 'Conflito de horário: a sala % acabou de ser reservada por outra pessoa entre % e %. Consulte a agenda da sala.',
-                varSala.codigo, to_char(p_inicio, 'DD/MM/YYYY HH24:MI'), to_char(p_fim, 'HH24:MI')
-                USING ERRCODE = 'exclusion_violation', CONSTRAINT = 'sem_conflito';
-    END;
+    INSERT INTO reserva (usuario_id, sala_id, periodo, qtd_participantes, finalidade)
+    VALUES (p_usuario_id, varSala.id, varPeriodo, p_qtd_participantes, trim(p_finalidade))
+    RETURNING id INTO varId;
 
     RETURN varId;
 END
@@ -143,11 +120,6 @@ DECLARE
     varReserva  reserva%ROWTYPE;
     varTipo     usuario.tipo%TYPE;
 BEGIN
-    IF length(trim(p_motivo)) > 200 THEN
-        RAISE EXCEPTION 'O motivo do cancelamento deve ter no máximo 200 caracteres (informados: %).',
-            length(trim(p_motivo));
-    END IF;
-
     -- FOR UPDATE trava a linha: dois cancelamentos ao mesmo tempo não se atropelam.
     SELECT * INTO varReserva FROM reserva WHERE id = p_reserva_id FOR UPDATE;
     IF NOT FOUND THEN

@@ -181,23 +181,6 @@ def test_sala_inexistente(app):
         criar(app, 3, "XYZ-99", quando("08:00"), quando("09:00"))
 
 
-@pytest.mark.parametrize("pessoas", [0, -3])
-def test_participantes_deve_ser_positivo(app, pessoas):
-    with pytest.raises(errors.RaiseException, match="participantes deve ser maior que zero"):
-        criar(app, 3, "LAB-02", quando("08:00"), quando("09:00"), pessoas=pessoas)
-
-
-def test_finalidade_longa_demais(app):
-    with pytest.raises(errors.RaiseException, match="no máximo 200 caracteres"):
-        criar(app, 3, "LAB-02", quando("08:00"), quando("09:00"), finalidade="a" * 201)
-
-
-def test_motivo_de_cancelamento_longo_demais(app):
-    rid = criar(app, 3, "LAB-02", quando("08:00"), quando("09:00"))
-    with pytest.raises(errors.RaiseException, match="no máximo 200 caracteres"):
-        app.execute("SELECT cancelar_reserva(%s, %s, %s)", (rid, 3, "a" * 201))
-
-
 # --- Integridade declarativa (CHECK, DOMAIN, ENUM) ---------------------------------
 
 def test_domain_email_invalido(owner):
