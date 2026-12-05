@@ -215,6 +215,17 @@ def test_check_cancelamento_coerente(owner):
         owner.execute("UPDATE reserva SET cancelada_em=now() WHERE id=(SELECT min(id) FROM reserva WHERE status='ATIVA')")
 
 
+@pytest.mark.parametrize("limites", ["[]", "(]", "()"])
+def test_check_periodo_exige_intervalo_meio_aberto(owner, novo_usuario, limites):
+    """Só [início, fim) é aceito: é o que deixa uma reserva começar quando a anterior termina."""
+    sala = owner.execute("SELECT id FROM sala WHERE codigo='LAB-02'").fetchone()[0]
+    with pytest.raises(errors.CheckViolation, match="ck_reserva_periodo"):
+        owner.execute(
+            "INSERT INTO reserva (usuario_id, sala_id, periodo, finalidade) "
+            "VALUES (%s, %s, tstzrange(%s, %s, %s), 'direto')",
+            (novo_usuario(), sala, quando("08:00"), quando("10:00"), limites))
+
+
 def test_fk_restrict_impede_apagar_sala_com_reservas(owner):
     with pytest.raises(errors.ForeignKeyViolation):
         owner.execute("DELETE FROM sala WHERE codigo='LAB-01'")
