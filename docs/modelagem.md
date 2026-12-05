@@ -87,15 +87,15 @@ erDiagram
 
 | Constraint | Tipo | O que garante |
 | --- | --- | --- |
-| `reserva_pkey` | PRIMARY KEY | identidade |
+| `pk_reserva` | PRIMARY KEY | identidade |
 | `usuario_id`, `sala_id` | FOREIGN KEY | reserva aponta para usuário e sala existentes |
-| `ck_periodo_valido` | CHECK | período finito, não vazio e meio-aberto `[início, fim)` |
-| `ck_cancelamento_coerente` | CHECK | `cancelada_em` preenchido se e só se `status = 'CANCELADA'` |
+| `ck_reserva_periodo` | CHECK | período finito, não vazio e meio-aberto `[início, fim)` |
+| `ck_reserva_cancelamento` | CHECK | `cancelada_em` preenchido se e só se `status = 'CANCELADA'` |
 | `sem_conflito` | EXCLUDE USING gist | nenhuma sobreposição (`&&`) de reservas ATIVAS na mesma sala (`=`) |
 | `qtd_participantes` | DOMAIN `quantidade_positiva` | > 0 |
 | `status` | ENUM `status_reserva` | só ATIVA ou CANCELADA |
 
-Tipos criados: **ENUM** `status_reserva`, `tipo_usuario`, `tipo_sala`, `operacao_log`; **DOMAIN** `email_institucional` (regex de e-mail) e `quantidade_positiva` (> 0).
+Tipos criados: **ENUM** `status_reserva`, `tipo_usuario`, `tipo_sala`, `operacao_log`; **DOMAIN** `email_institucional` (formato de e-mail conferido com `LIKE`) e `quantidade_positiva` (> 0).
 
 ## 3. Justificativa dos `ON DELETE`
 
