@@ -6,7 +6,7 @@ Base: 11.955 reservas. Reproduzir: `bash scripts/explain_antes_depois.sh`. O scr
 
 | Índice | Origem |
 | --- | --- |
-| `reserva_pkey` | PRIMARY KEY |
+| `pk_reserva` | PRIMARY KEY |
 | `sem_conflito` | a constraint EXCLUDE cria um índice **GiST** em `(sala_id, periodo)` |
 
 Por isso a agenda de uma sala (`WHERE sala_id = ? AND periodo && ?`) **já era rápida**: o índice do EXCLUDE serve a consulta. Os índices novos foram escolhidos para consultas que esse índice **não** atende.
