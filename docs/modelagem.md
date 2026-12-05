@@ -2,7 +2,7 @@
 
 ## 1. DER conceitual
 
-Entidades e relacionamentos, sem tipos nem chaves físicas.
+Entidades e relacionamentos, sem tipos nem chaves físicas. O mesmo diagrama está exportado como imagem em [`img/der_conceitual.png`](img/der_conceitual.png).
 
 ```mermaid
 erDiagram
@@ -22,6 +22,8 @@ erDiagram
 **Regra que não cabe no DER e é garantida por constraint:** duas reservas ATIVAS da mesma sala não podem ter períodos sobrepostos (`EXCLUDE USING gist`).
 
 ## 2. DER lógico (modelo relacional)
+
+O mesmo diagrama está exportado como imagem em [`img/der_logico.png`](img/der_logico.png).
 
 ```mermaid
 erDiagram

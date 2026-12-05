@@ -1,6 +1,6 @@
 # Índices e EXPLAIN ANALYZE: antes e depois
 
-Base: 11.955 reservas. Reproduzir: `bash scripts/explain_antes_depois.sh`. O script remove os dois índices, mede, cria os índices (`sql/08_indices.sql`) e mede de novo. Cada consulta roda duas vezes e só a segunda é registrada, para as duas medições partirem do mesmo cache. Os tempos variam alguns centésimos de milissegundo a cada execução; os planos (tipo de scan, páginas lidas) não. Os planos completos estão em [`explain/antes.txt`](explain/antes.txt) e [`explain/depois.txt`](explain/depois.txt). Para os "prints" pedidos no trabalho, basta capturar a tela desses arquivos ou do terminal rodando o script.
+Base: 11.955 reservas. Reproduzir: `bash scripts/explain_antes_depois.sh`. O script remove os dois índices, mede, cria os índices (`sql/08_indices.sql`) e mede de novo. Cada consulta roda duas vezes e só a segunda é registrada, para as duas medições partirem do mesmo cache. Os tempos variam alguns centésimos de milissegundo a cada execução; os planos (tipo de scan, páginas lidas) não. Os planos completos estão em [`explain/antes.txt`](explain/antes.txt) e [`explain/depois.txt`](explain/depois.txt). Os "prints" pedidos no trabalho estão em [`img/explain_antes.png`](img/explain_antes.png) e [`img/explain_depois.png`](img/explain_depois.png): são imagens geradas a partir desses dois arquivos de saída, com o mesmo conteúdo.
 
 ## Índices que já existiam (criados automaticamente)
 
