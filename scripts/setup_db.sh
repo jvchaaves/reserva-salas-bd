@@ -2,6 +2,9 @@
 # Cria (se preciso) e inicia um cluster PostgreSQL só deste projeto, na
 # pasta .pgdata e porta 55432, e recria o banco "reservas" do zero rodando
 # todos os scripts SQL em ordem. Não toca em nenhum outro PostgreSQL.
+# Funciona em macOS, Linux e Windows (Git Bash). Nas chamadas ao psql a URL
+# de conexão vai por último: no Windows, o psql ignora as opções escritas
+# depois dela.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
@@ -22,24 +25,24 @@ fi
 
 if ! pg_ctl -D "$PGDATA" status >/dev/null 2>&1; then
   echo ">> iniciando PostgreSQL na porta $PGPORT"
-  pg_ctl -D "$PGDATA" -l "$PGDATA/server.log" -w start >/dev/null
+  pg_ctl -D "$PGDATA" -l "$PGDATA/server.log" -w start >/dev/null 2>&1 </dev/null \
+    || { echo "ERRO: o PostgreSQL não iniciou. Veja $PGDATA/server.log" >&2; exit 1; }
 fi
 
 # Recria o banco do projeto (só o "reservas" deste cluster).
-dropdb --if-exists --force -d "$SU_URL" reservas 2>/dev/null \
-  || dropdb --if-exists --force --maintenance-db="$SU_URL" reservas
+dropdb --if-exists --force --maintenance-db="$SU_URL" reservas
 # Cria as roles só se ainda não existem (o servidor pode já ter sido usado antes).
-if [ -z "$(psql "$SU_URL" -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'reservas_owner'")" ]; then
-  psql "$SU_URL" -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/00_roles.sql"
+if [ -z "$(psql -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'reservas_owner'" "$SU_URL")" ]; then
+  psql -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/00_roles.sql" "$SU_URL"
 fi
-psql "$SU_URL" -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE reservas OWNER reservas_owner"
-psql "$SU_URL" -q -v ON_ERROR_STOP=1 -c "ALTER DATABASE reservas SET timezone = 'America/Fortaleza'"
+psql -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE reservas OWNER reservas_owner" "$SU_URL"
+psql -q -v ON_ERROR_STOP=1 -c "ALTER DATABASE reservas SET timezone = 'America/Fortaleza'" "$SU_URL"
 # No PG15+ o schema public pertence a pg_database_owner, isto é, ao dono do banco.
 
 for f in 01_schema 02_funcoes 03_triggers 04_views 05_seguranca 06_seed 08_indices; do
   echo ">> $f.sql"
-  psql "$OWNER_URL" -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/$f.sql" >/dev/null
+  psql -q -v ON_ERROR_STOP=1 -f "$RAIZ/sql/$f.sql" "$OWNER_URL" >/dev/null
 done
 
-psql "$OWNER_URL" -At -c "SELECT 'reservas: ' || count(*) || ' | logs de auditoria: ' || (SELECT count(*) FROM log_reserva) FROM reserva"
+psql -At -c "SELECT 'reservas: ' || count(*) || ' | logs de auditoria: ' || (SELECT count(*) FROM log_reserva) FROM reserva" "$OWNER_URL"
 echo ">> pronto."
